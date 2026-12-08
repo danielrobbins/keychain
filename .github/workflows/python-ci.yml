@@ -165,6 +165,29 @@ jobs:
             chown -R kctest /tmp/keychain-home/repo
             su - kctest -c 'cd /tmp/keychain-home/repo && /usr/local/bin/python3 scripts/test_posix_vm.py openbsd'
 
+  test-netbsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1
+        with:
+          release: '11.1'
+          mem: 2048
+          cpu: 2
+          sync: rsync
+          copyback: false
+          prepare: |
+            /usr/sbin/pkg_add python313 py313-test
+            /usr/pkg/bin/python3.13 -c 'import pytest'
+            useradd -m -d /tmp/keychain-home -s /bin/sh kctest
+          run: |
+            cp -R . /tmp/keychain-home/repo
+            chown -R kctest /tmp/keychain-home/repo
+            su - kctest -c 'cd /tmp/keychain-home/repo && /usr/pkg/bin/python3.13 scripts/test_posix_vm.py netbsd'
+
   test-omnios:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -295,6 +318,7 @@ jobs:
       - test-msys2
       - test-freebsd
       - test-openbsd
+      - test-netbsd
       - test-omnios
       - test-rocky8-py39
       - test-full-sweep
@@ -305,6 +329,7 @@ jobs:
       TEST_MSYS2_RESULT: ${{ needs.test-msys2.result }}
       TEST_FREEBSD_RESULT: ${{ needs.test-freebsd.result }}
       TEST_OPENBSD_RESULT: ${{ needs.test-openbsd.result }}
+      TEST_NETBSD_RESULT: ${{ needs.test-netbsd.result }}
       TEST_OMNIOS_RESULT: ${{ needs.test-omnios.result }}
       TEST_ROCKY8_RESULT: ${{ needs.test-rocky8-py39.result }}
       TEST_FULL_SWEEP_RESULT: ${{ needs.test-full-sweep.result }}
@@ -324,6 +349,7 @@ jobs:
           echo "test-msys2: ${TEST_MSYS2_RESULT}"
           echo "test-freebsd: ${TEST_FREEBSD_RESULT}"
           echo "test-openbsd: ${TEST_OPENBSD_RESULT}"
+          echo "test-netbsd: ${TEST_NETBSD_RESULT}"
           echo "test-omnios: ${TEST_OMNIOS_RESULT}"
           echo "test-rocky8-py39: ${TEST_ROCKY8_RESULT}"
           echo "test-full-sweep: ${TEST_FULL_SWEEP_RESULT} (required: ${TEST_FULL_SWEEP_REQUIRED})"
@@ -336,6 +362,7 @@ jobs:
             "${TEST_MSYS2_RESULT}" \
             "${TEST_FREEBSD_RESULT}" \
             "${TEST_OPENBSD_RESULT}" \
+            "${TEST_NETBSD_RESULT}" \
             "${TEST_OMNIOS_RESULT}" \
             "${TEST_ROCKY8_RESULT}"
           do
