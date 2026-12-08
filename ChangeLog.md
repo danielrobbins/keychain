@@ -1,5 +1,14 @@
 # ChangeLog
 
+## 3.0.11
+
+Keychain 3.0.11 fixes starting a new SSH agent on NetBSD.
+
+- NetBSD's `ssh-agent` reports its process ID in a different form from OpenSSH on other systems (`export SSH_AGENT_PID=N;`). Keychain did not recognize it, so starting a new agent failed with `ssh-agent started but did not return a valid PID`, and the agent it had just started was left running without being recorded. Keychain now reads both forms. Reusing an agent that was already running was not affected (#281).
+- NetBSD 11.1 joins FreeBSD, OpenBSD and OmniOS in the native tests that run on every change, including a live test that starts an agent, loads a key and reuses it. These tests now also show what `ssh-agent` reports on each system, so a future difference is caught in testing.
+
+Thanks to Paolo Vincenzo Olivo (@nbvins) for the detailed report.
+
 ## 3.0.10
 
 Keychain 3.0.10 fixes a macOS startup regression introduced in 3.0.9.
