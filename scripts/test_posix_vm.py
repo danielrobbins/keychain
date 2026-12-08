@@ -3,9 +3,12 @@
 """Run the native POSIX acceptance suite as the VM's unprivileged test user."""
 
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -19,6 +22,18 @@ class RequiredLiveTests:
             self.passed.add(report.nodeid)
 
 
+def show_agent_startup_output():
+    """Print the text ssh-agent writes when it starts, which keychain parses, then stop that agent."""
+    with tempfile.TemporaryDirectory(prefix="kc-probe-") as directory:
+        started = subprocess.run(["ssh-agent", "-s", "-a", os.path.join(directory, "agent.sock")],
+                                 capture_output=True, text=True, check=False)
+        print(f"ssh-agent -s: status={started.returncode} stdout={started.stdout!r} stderr={started.stderr!r}",
+              flush=True)
+        pid = re.search(r"SSH_AGENT_PID=([0-9]+)", started.stdout)
+        if pid:
+            os.kill(int(pid.group(1)), signal.SIGTERM)
+
+
 def main():
     if not sys.platform.startswith(sys.argv[1]) or os.getuid() == 0:
         raise RuntimeError(f"Expected unprivileged {sys.argv[1]}, got {sys.platform} uid={os.getuid()}")
@@ -29,6 +44,7 @@ def main():
             raise RuntimeError(f"Required test tool missing: {tool}")
         print(f"{tool}: {location}", flush=True)
     subprocess.run(["ssh", "-V"], check=True)
+    show_agent_startup_output()
     live = RequiredLiveTests()
     result = pytest.main([
         "-v", "--tb=short", "-rs",
