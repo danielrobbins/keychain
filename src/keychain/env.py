@@ -91,7 +91,15 @@ class SshAgentRef:
     def from_agent_output(cls, text: str, sock: str) -> SshAgentRef:
         """Combine the requested socket with the PID, ignoring socket output quoting."""
         # The PID follows the socket output, which could itself contain newlines.
-        pids = re.findall(r"^SSH_AGENT_PID=([1-9][0-9]*); export SSH_AGENT_PID;$", text, re.M)
+        # OpenSSH prints "SSH_AGENT_PID=N; export SSH_AGENT_PID;". NetBSD's ssh-agent
+        # prints "export SSH_AGENT_PID=N;" instead (seen on NetBSD 11.1). Each form is
+        # accepted only as a whole line.
+        lines = re.findall(
+            r"^(?:SSH_AGENT_PID=([1-9][0-9]*); export SSH_AGENT_PID;|export SSH_AGENT_PID=([1-9][0-9]*);)$",
+            text,
+            re.M,
+        )
+        pids = [separate or combined for separate, combined in lines]
         return cls(sock, pids[-1]) if pids else cls()
 
     @property
