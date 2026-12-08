@@ -70,7 +70,7 @@ No hidden dependencies, no mystery code — everything is right there.
 
 ### Platform Support
 
-Keychain 3 is designed for POSIX environments with Python 3.9+ and OpenSSH; GnuPG is optional. Automated CI covers **Linux, macOS, FreeBSD, OpenBSD, OmniOS (illumos), and MSYS2**. **WSL** uses Linux support; **Cygwin and Android/Termux** have platform-specific support and regression tests, but no dedicated CI jobs yet.
+Keychain 3 is designed for POSIX environments with Python 3.9+ and OpenSSH; GnuPG is optional. Automated CI covers **Linux, macOS, FreeBSD, OpenBSD, NetBSD, OmniOS (illumos), and MSYS2**. **WSL** uses Linux support; **Cygwin and Android/Termux** have platform-specific support and regression tests, but no dedicated CI jobs yet.
 
 On Windows, use WSL or the POSIX Python and OpenSSH tools provided by MSYS2 or Cygwin. Native Windows Python and Git Bash alone are not supported.
 
