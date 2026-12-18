@@ -82,13 +82,15 @@ Run this once to get the startup code for your shell:
 keychain setup
 ```
 
-`setup` prints a recipe for your login shell (`$SHELL`). It doesn't edit any files. To choose a different shell, run `keychain setup --shell fish`, for example. Bash, Zsh and Fish are supported.
+`setup` prints a recipe for your login shell (`$SHELL`). It doesn't edit any files. To choose a different shell, run `keychain setup --shell fish`, for example. You can also [preview the Bash, Zsh and Fish recipes](man/embedded-docs.txt#L660-L709) before installing Keychain.
 
 1. Copy the output into the file named in the first comment, replacing any older Keychain invocation.
 2. Replace the example filenames in `KEYCHAIN_KEYS` with your keys. Quote filenames containing spaces.
 3. Start a new login shell and follow the prompt to unlock your keys.
 
-Keep the interactive shell check. It prevents a hidden passphrase prompt from blocking graphical logins or Mosh connections. For a Bash setup using `.bashrc` instead, see `keychain man topic:env`.
+In Bash and Fish, keep the interactive shell check. It prevents a hidden passphrase prompt from blocking graphical logins or Mosh connections. Zsh reads `.zshrc` only in interactive shells, so it needs no extra check.
+
+For a Bash setup using `.bashrc` instead, see `keychain man topic:env`.
 
 **What just happened?**
 

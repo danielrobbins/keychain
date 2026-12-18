@@ -604,7 +604,7 @@ cmd_version = ROOT_ACTION.add_action(fq_name="version")
 
 # Add shared options
 Option(option="--eval", actions={cmd_add, agent_start}, see_also=("--systemd",))
-Option(option="--shell", type="str", choices=("bash", "zsh", "fish"), actions={cmd_setup, cmd_add, agent_start})
+Option(option="--shell", type="str", choices=("bash", "zsh", "fish", "sh", "csh"), actions={cmd_add, agent_start})
 Option(option="--systemd", actions={cmd_add, agent_start}, config_section="agent", see_also=("--eval",))
 
 cmd_add.add_option(option="--quick", cli_aliases=("-Q",))
@@ -717,6 +717,7 @@ cmd_list.add_option(varname="json", option="--json", doc_tag="option:list-json")
 cmd_wipe.add_option(varname="wipe_ssh", option="--ssh", doc_tag="option:wipe-ssh")
 cmd_wipe.add_option(varname="wipe_gpg", option="--gpg", doc_tag="option:wipe-gpg")
 
+cmd_setup.add_option(option="--shell", type="str", choices=("bash", "zsh", "fish"), doc_tag="option:setup-shell")
 cmd_env.add_option(
     option="--shell",
     type="str",

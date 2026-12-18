@@ -280,6 +280,31 @@ def activation_session():
                 session.run(["ssh-agent", "-k"])
 
 
+@pytest.mark.parametrize("action", [["add"], ["agent", "start"]])
+@pytest.mark.parametrize("shell", ["sh", "csh"])
+def test_eval_pins_shell_syntax(activation_session, shell, action):
+    command = shutil.which("sh") if shell == "sh" else (shutil.which("tcsh") or shutil.which("csh"))
+    if not command:
+        pytest.skip(f"{shell} is required to check the emitted assignments")
+    session = activation_session
+    session.env["SHELL"] = "/usr/bin/fish"
+    result = session.run([sys.executable, "-m", "keychain", *action, "--eval", "--shell", shell, *session.options])
+    assert result.returncode == 0, result.stderr
+
+    env = session.env.copy()
+    del env["SSH_AUTH_SOCK"], env["SSH_AGENT_PID"]
+    check = subprocess.run(
+        [command, "-f"],
+        input=result.stdout + "printenv SSH_AUTH_SOCK\nprintenv SSH_AGENT_PID\n",
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=DEADLINE,
+    )
+    assert check.returncode == 0, check.stderr
+    assert check.stdout.splitlines() == [session.agent.sock, session.agent.pid]
+
+
 @pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
 def test_setup_connects_to_agent_when_login_shell_differs(activation_session, shell):
     if not shutil.which(shell):
