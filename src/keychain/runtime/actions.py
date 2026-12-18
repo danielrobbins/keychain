@@ -454,15 +454,15 @@ class Action(Element):
             rows.append((opt.option_formats, opt.short_help))
         return rows
 
-    def _print_option_section(self, title: str, out: Output) -> None:
+    def _print_option_section(self, title: str, out: Output, *, indent: str = "  ") -> None:
         rows = self._option_rows()
         if not rows:
             return
         print()
-        print(f"  {out.head(title)}")
+        print(f"{indent}{out.head(title)}")
         width = max((len(label) for label, _ in rows), default=0)
         for label, desc in rows:
-            print(f"    {out.head(f'{label:<{width}}')}  {out.format_doc(desc)}")
+            print(f"{indent}  {out.head(f'{label:<{width}}')}  {out.format_doc(desc)}")
 
     def _print_child_option_sections(self, out: Output) -> None:
         for child in self.sub_actions.values():
@@ -472,9 +472,8 @@ class Action(Element):
     def help(self, out: Output) -> None:
         """Render the cheat-sheet view for this action.
 
-        ``ROOT_ACTION`` keeps a dedicated top-level layout because users expect
-        the command overview to lead with action names and global flags rather
-        than the per-action command banner used by nested action help.
+        The overview includes the options for ``add``, the usual shell startup
+        command, separately from flags that apply to every action.
         """
         if self.fq_name == "global":
             print("Actions")
@@ -482,15 +481,11 @@ class Action(Element):
             for child in self.sub_actions.values():
                 print(f"  {out.head(f'{child.varname:<{width}}')}  {out.format_doc(child.short_help)}")
 
-            rows = self._option_rows()
-            if rows:
-                print()
-                print("Global options")
-                width = max((len(label) for label, _ in rows), default=0)
-                for label, desc in rows:
-                    print(f"  {out.head(f'{label:<{width}}')}  {out.format_doc(desc)}")
+            self.sub_actions["add"]._print_option_section("Options for keychain add", out, indent="")
+            self._print_option_section("Global options", out, indent="")
 
             print()
+            print(f"Run {out.kbd('keychain <action> --help')} for action-specific flags.")
             print(f"See {out.kbd('keychain man')} for full documentation, or")
             print(f"    {out.kbd('keychain man --list')} to list all available manual pages.")
             print()
@@ -710,7 +705,7 @@ for option in ("--ssh-allow-gpg", "--ssh-spawn-gpg"):
         deprecated=True,
         deprecation_message=f"{option} is deprecated and ignored; Keychain now uses ssh-agent exclusively for SSH keys.",
     )
-Option(option="--no-lock", cli_aliases=("--nolock",), actions={cmd_add, agent_start})
+Option(option="--no-lock", cli_aliases=("--nolock",), actions={cmd_add, agent_start}, doc_tag="global:no-lock")
 
 agent_stop.add_option(option="--mine", exclusive_group="target")
 agent_stop.add_option(option="--others", exclusive_group="target")

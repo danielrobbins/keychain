@@ -87,6 +87,22 @@ class TestHelpVersionOutput:
         assert "--quiet" in captured
         assert "Global options" in captured
 
+    def test_top_level_help_shows_the_same_options_as_add(self, capsys):
+        helpinfo(None)
+        overview = capsys.readouterr().out
+        actions, rest = overview.split("Options for keychain add")
+        options, globals_and_footer = rest.split("Global options")
+        assert "Actions" in actions
+        assert "keychain <action> --help" in globals_and_footer
+        assert "--immediate" not in globals_and_footer
+
+        helpinfo("add")
+        add = capsys.readouterr().out
+        rows = [line.strip() for line in options.splitlines() if line.strip()]
+        assert rows == [line.strip() for line in add.splitlines() if line.lstrip().startswith("--")]
+        assert any(row.startswith("--immediate ") and "passphrase" in row for row in rows)
+        assert any(row.startswith("--no-lock, --nolock ") and "state lock" in row for row in rows)
+
     @pytest.mark.parametrize(
         "sub",
         [

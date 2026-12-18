@@ -56,7 +56,7 @@ In addition to printing user-friendly output to your terminal, keychain outputs 
 
 These ssh-agent environment variables are also written to `~/.keychain/${HOSTNAME}-sh`, so that subsequent logins and non-interactive shells such as cron jobs can source this file to access the running `ssh-agent` and make passwordless ssh connections using the cached private keys -- even when you are logged out. These files are collectively called *pidfiles*.
 
-*Multi-terminal coordination (3.0.0_beta2+).* When multiple shells start simultaneously, all terminals coordinate automatically. Each displays `Press Enter to run ssh-add in this terminal`. Pressing Enter in any one terminal runs `ssh-add`; other terminals wait and are notified when complete. This eliminates the `could not acquire lock` errors from earlier versions. See `keychain man topic:coordination`.
+*Multi-terminal coordination (3.0.0_beta2+).* When multiple shells start simultaneously, all terminals coordinate automatically. Each displays `Press Enter to run ssh-add in this terminal`. Pressing Enter in any one terminal runs `ssh-add`; other terminals wait and are notified when complete. To skip the Enter prompt, use `keychain add --immediate`. See `keychain man topic:coordination`.
 
 The key files specified on the command-line will be searched for in the *~/.ssh/* directory, and keychain will expect to find the private key file with the same name, as well as a *.pub* public key. Keychain will also see if any GnuPG keys are specified and, if so, ask GnuPG to exercise the requested operation so any required passphrase is prompted for and cached.
 
@@ -80,6 +80,8 @@ For GPG keys, Keychain exercises the requested capability so `gpg-agent` has the
 2. Pressing Enter in *any* terminal designates it to run `ssh-add`.
 3. Other terminals wait automatically and are notified when initialization completes.
 4. When notified, waiting terminals print `Keys initialized by another terminal.` and configure their environment without prompting.
+
+To skip the Enter prompt, use `keychain add --immediate`. You may still need to enter your passphrase. To set up the agent without loading keys, use `keychain add --no-passphrase` instead.
 
 *Moving a passphrase request.* If the terminal that started `ssh-add` becomes inaccessible, press Enter at Keychain's waiting prompt in your visible terminal. Keychain cancels the existing request before prompting there and prints a short notice. The original terminal waits for the replacement operation to finish.
 
@@ -228,7 +230,7 @@ If a reachable ssh-agent already holds at least one key, exit immediately withou
 
 This is intentionally an SSH-only compatibility option. GPG key arguments are ignored and Keychain does not invoke GnuPG when `--quick` is present. Use normal `keychain add` for GPG workflows.
 
-== @option immediate: begin coordinated SSH key activation without waiting for Enter
+== @option immediate: skip Enter; ssh-add may still ask for a passphrase
 
 When requested SSH keys are missing, start `ssh-add` without displaying `Press Enter to run ssh-add in this terminal`. Immediate invocations can prompt independently, so a hidden terminal's passphrase request does not prevent a visible terminal from loading keys. After another terminal completes loading, each invocation checks its own requested keys and cancels its unfinished `ssh-add` if those keys are now available.
 
