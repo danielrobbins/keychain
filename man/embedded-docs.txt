@@ -707,6 +707,8 @@ fi
 
 Place the `.bashrc` block after any existing early return for non-interactive shells. If `.bash_profile` already sources `.bashrc`, use the conditional source above in place of that existing source command. Keychain then runs once per interactive shell, while non-interactive logins still receive the agent environment without loading keys.
 
+*Using Mosh?* Bash can read `.bashrc` when SSH starts `mosh-server`. That shell can have a terminal even though it is not interactive. Keep the `[[ $- == *i* ]]` check above. Testing only for a terminal with `[[ -t 0 ]]` can leave `ssh-add` waiting for a passphrase before Mosh connects.
+
 *Alternate Option 1: Source the per-host pidfile directly.* If you prefer not to invoke Keychain in every shell, source the pidfile that Keychain writes after the first run. For Bourne-style shells, run `. ~/.keychain/$(hostname)-sh`; for fish, run `source ~/.keychain/$(hostname)-fish`. This is faster because it avoids a Python invocation, but it requires that Keychain has already run at least once to create the pidfile.
 
 *Alternate Option 2: Push to systemd user environment.* If your session uses systemd, you can push the agent environment to all child units via `keychain add --systemd id_rsa`. This runs `systemctl --user set-environment` to set `SSH_AUTH_SOCK` and `SSH_AGENT_PID` for all systemd services and timers. To update the systemd environment without loading keys, use `keychain env --target systemd` and redirect to an environment file.
