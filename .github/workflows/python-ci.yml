@@ -177,10 +177,23 @@ jobs:
           release: '11.1'
           mem: 2048
           cpu: 2
-          sync: rsync
+          sync: scp
           copyback: false
           prepare: |
-            /usr/sbin/pkg_add python313 py313-test
+            # pkg_add checks every mirror for each dependency. Pick one that
+            # can resolve both packages before starting the installation.
+            install_test_packages() {
+              for host in ftp.NetBSD.org cdn.NetBSD.org; do
+                export PKG_PATH="https://$host/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All"
+                echo "Checking $PKG_PATH"
+                timeout 30 /usr/sbin/pkg_admin findbest "$@" || continue
+                /usr/sbin/pkg_add "$@"
+                return
+              done
+              echo "No NetBSD mirror could resolve $*" >&2
+              return 1
+            }
+            install_test_packages python313 py313-test
             /usr/pkg/bin/python3.13 -c 'import pytest'
             useradd -m -d /tmp/keychain-home -s /bin/sh kctest
           run: |
