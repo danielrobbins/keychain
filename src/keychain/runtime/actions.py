@@ -30,7 +30,7 @@ from keychain.output.core import Output
 from .._build_defaults import DEFAULT_ACTIVATION
 from ..docs import _entry
 
-OUTPUT_ACTIONS = frozenset(("man", "version", "help"))
+OUTPUT_ACTIONS = frozenset(("man", "version", "help", "setup"))
 NO_BANNER_ACTIONS = frozenset(("inspect", "list", "env"))
 
 UNSET = object()
@@ -578,6 +578,7 @@ cmd_add = ROOT_ACTION.add_action(
     see_also=("ssh-add(1)", "topic:extkeys", "topic:agents"),
 )
 
+cmd_setup = ROOT_ACTION.add_action(fq_name="setup", see_also=("topic:env",))
 cmd_agent = ROOT_ACTION.add_action(fq_name="agent", see_also=("add", "topic:agents"))
 
 agent_start = cmd_agent.add_action(
@@ -603,6 +604,7 @@ cmd_version = ROOT_ACTION.add_action(fq_name="version")
 
 # Add shared options
 Option(option="--eval", actions={cmd_add, agent_start}, see_also=("--systemd",))
+Option(option="--shell", type="str", choices=("bash", "zsh", "fish"), actions={cmd_setup, cmd_add, agent_start})
 Option(option="--systemd", actions={cmd_add, agent_start}, config_section="agent", see_also=("--eval",))
 
 cmd_add.add_option(option="--quick", cli_aliases=("-Q",))

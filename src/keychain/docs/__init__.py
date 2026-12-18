@@ -36,6 +36,17 @@ def _entry(tag: str) -> dict[str, str]:
     return _payload().get(section, {}).get(key, {})
 
 
+def setup_recipe(shell: str) -> str:
+    recipes: dict[str, str] = _payload().get("setup", {})
+    if not recipes:
+        raise KeychainError("Setup recipes are missing. Run 'python3 scripts/build_doc_texts.py' to rebuild the docs.")
+    if shell not in recipes:
+        raise KeychainError(
+            f"No setup recipe for {shell or 'an unset $SHELL'}. Try 'keychain setup --shell bash' (or use zsh or fish)."
+        )
+    return recipes[shell]
+
+
 @cache
 def _config_items() -> tuple[dict[str, Any], ...]:
     from ..runtime.actions import ROOT_ACTION

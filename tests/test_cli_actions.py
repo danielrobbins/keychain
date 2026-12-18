@@ -349,6 +349,12 @@ class TestResolveAction:
         with pytest.raises(KeychainError):
             KeychainApp(ns, out)._resolve_action()
 
+    @pytest.mark.parametrize("argv", [["add", "--shell", "fish"], ["agent", "start", "--shell", "bash"]])
+    def test_shell_requires_eval(self, argv):
+        ns = RuntimeConfig.resolve(argv)
+        with pytest.raises(KeychainError, match="^--shell requires --eval$"):
+            KeychainApp(ns, Output.silent())._resolve_action()
+
     def test_lockwait_negative_rejected(self):
         """Validation should reject negative lockwait once the parser has accepted the numeric value."""
         ns = RuntimeConfig.resolve(["add", "--lockwait=-1"])

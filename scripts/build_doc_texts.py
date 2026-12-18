@@ -115,6 +115,17 @@ def parse_sections(text: str) -> list[Section]:
 def parse_tagged_text(text: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     out["all"] = []
+
+    def collect_setup(match: re.Match[str]) -> str:
+        # Keep the shell code verbatim for setup, and a normal code block for both manuals.
+        shell, code = match.groups()
+        recipes = out.setdefault("setup", {})
+        if shell in recipes:
+            raise ValueError(f"duplicate setup recipe for {shell}")
+        recipes[shell] = code
+        return f"```\n{code}```"
+
+    text = re.sub(r"^```setup:([a-z]+)\n(.*?)^```$", collect_setup, text, flags=re.MULTILINE | re.DOTALL)
     for section in parse_sections(text):
         tag = section.tag
         if tag in out["all"]:

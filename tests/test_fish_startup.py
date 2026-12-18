@@ -1,17 +1,15 @@
 """Run the published startup recipes without touching the user's SSH agent."""
 
 import os
-import re
 import shutil
 import subprocess
-from pathlib import Path
+import sys
 
 import pytest
 
 from keychain.env import SshAgentRef
 from keychain.paths import KeychainPaths
 
-ROOT = Path(__file__).resolve().parents[1]
 FISH = shutil.which("fish")
 
 
@@ -60,25 +58,26 @@ def test_rendered_agent_environment_is_global_and_exported(tmp_path, universal, 
 
 
 @pytest.mark.skipif(FISH is None, reason="fish is required for shell startup tests")
-@pytest.mark.parametrize("document", ["README.md", "man/embedded-docs.txt"])
 @pytest.mark.parametrize(
     ("flags", "expected"),
     [
-        (["-i"], ["add", "--eval", "HOME/.ssh/id_ed25519", "HOME/.ssh/id_rsa"]),
-        (["-i", "-l"], ["add", "--eval", "HOME/.ssh/id_ed25519", "HOME/.ssh/id_rsa"]),
-        (["-l"], ["add", "--eval", "--noask"]),
+        (["-i"], ["add", "--eval", "--shell", "fish", "HOME/.ssh/id_ed25519", "HOME/.ssh/id_rsa"]),
+        (["-i", "-l"], ["add", "--eval", "--shell", "fish", "HOME/.ssh/id_ed25519", "HOME/.ssh/id_rsa"]),
+        (["-l"], ["add", "--eval", "--shell", "fish", "--noask"]),
         ([], []),
     ],
 )
 @pytest.mark.parametrize("extra_key", [False, True], ids=["default-key", "additional-key-with-spaces"])
-def test_documented_fish_startup(document, flags, expected, extra_key, tmp_path):
-    text = (ROOT / document).read_text(encoding="utf-8")
-    recipes = re.findall(r"```(?:fish)?\n(set KEYCHAIN_KEYS .*?\nend)\n```", text, re.DOTALL)
-    assert len(recipes) == 1
+def test_generated_fish_startup(flags, expected, extra_key, tmp_path):
     # Source the actual recipe with fish's real interactive/login flags. A
     # shell function records the invocation and supplies harmless eval output.
     recipe = tmp_path / "config.fish"
-    content = recipes[0]
+    content = subprocess.check_output(
+        [sys.executable, "-m", "keychain", "setup", "--shell", "fish"],
+        env={**os.environ, "HOME": str(tmp_path), "SHELL": "/bin/bash"},
+        text=True,
+        timeout=10,
+    )
     if extra_key:
         content = content.replace("    ~/.ssh/id_rsa\n", '    ~/.ssh/id_rsa \\\n    "work key"\n')
     recipe.write_text(content, encoding="utf-8")

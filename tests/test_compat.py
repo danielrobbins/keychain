@@ -164,6 +164,7 @@ def test_actions_tuple_complete():
     # Guards against accidental drift between the shim and the parser.
     expected = {
         "add",
+        "setup",
         "agent",
         "list",
         "wipe",
