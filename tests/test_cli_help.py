@@ -81,7 +81,7 @@ class TestHelpVersionOutput:
         helpinfo(None)
         captured = capsys.readouterr().out
         assert "Actions" in captured
-        for sub in ("add", "agent", "list", "wipe", "forget", "env", "inspect", "version", "help", "man"):
+        for sub in ("add", "setup", "agent", "list", "wipe", "forget", "env", "inspect", "version", "help", "man"):
             assert sub in captured, f"action {sub!r} missing from help"
         assert "list-fp" not in captured
         assert "--quiet" in captured

@@ -119,6 +119,9 @@ def test_portable_zipapp_excludes_bytecode_and_runs(distribution_tree):
     version = (tree / "VERSION").read_text().strip()
     assert f"keychain {version}" in run([sys.executable, "-I", str(artifact), "version"], tree.parent)
     assert "--confirm" in run([sys.executable, "-I", str(artifact), "man", "--list"], tree.parent)
+    assert "if status is-interactive" in run(
+        [sys.executable, "-I", str(artifact), "setup", "--shell", "fish"], tree.parent
+    )
 
 
 @pytest.mark.skipif(os.name == "nt" or not shutil.which("make"), reason="zipapp Makefile requires POSIX tools")
@@ -213,6 +216,7 @@ def test_standard_install_from_sdist(distribution_tree, monkeypatch, activation)
     assert f"keychain {version}" in run([str(python), "-I", "-m", "keychain", "version"], tree.parent)
     assert "--confirm" in run([str(command), "man", "--list"], tree.parent)
     assert "--confirm" in run([str(command), "add", "--help"], tree.parent)
+    assert "[[ $- == *i* ]]" in run([str(command), "setup", "--shell", "bash"], tree.parent)
     probe = "from keychain.runtime.config import RuntimeConfig; print(RuntimeConfig.resolve(['add']).get_value('activation'))"
     assert run([str(python), "-I", "-c", probe], tree.parent).strip() == (activation or "prompt")
     (tree.parent / "home/.keychainrc").write_text("[agent]\nactivation = prompt\n")

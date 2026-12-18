@@ -280,6 +280,43 @@ def activation_session():
                 session.run(["ssh-agent", "-k"])
 
 
+@pytest.mark.parametrize("shell", ["bash", "zsh", "fish"])
+def test_setup_connects_to_agent_when_login_shell_differs(activation_session, shell):
+    if not shutil.which(shell):
+        pytest.skip(f"{shell} is required for startup tests")
+    session = activation_session
+    session.env.update(
+        SHELL="/bin/bash" if shell == "fish" else "/usr/bin/fish",
+        KC_PYTHON=sys.executable,
+        XDG_CONFIG_HOME=str(session.home / "config"),
+        XDG_DATA_HOME=str(session.home / "data"),
+    )
+    sshdir = session.home / ".ssh"
+    sshdir.mkdir()
+    for name in ("id_ed25519", "id_rsa"):
+        key = str(sshdir / name)
+        assert session.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key]).returncode == 0
+        assert session.run(["ssh-add", key]).returncode == 0
+
+    # The startup block must set the socket itself, not just inherit it from the test.
+    del session.env["SSH_AUTH_SOCK"]
+    session.env.pop("SSH_AGENT_PID", None)
+    result = session.run([sys.executable, "-m", "keychain", "setup", "--shell", shell])
+    assert result.returncode == 0, result.stderr
+    recipe = session.home / "recipe"
+    recipe.write_text(result.stdout, encoding="utf-8")
+    if shell == "fish":
+        flags = ["--no-config"]
+        wrapper = 'function keychain; "$KC_PYTHON" -m keychain --host testcoord --noinherit $argv; end'
+    else:
+        flags = ["--noprofile", "--norc"] if shell == "bash" else ["-f"]
+        wrapper = 'keychain() { "$KC_PYTHON" -m keychain --host testcoord --noinherit "$@"; }'
+    script = wrapper + '\nsource "$HOME/recipe"\nprintenv SSH_AUTH_SOCK'
+    result = session.run([shell, *flags, "-i", "-c", script])
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == session.agent.sock, result.stderr
+
+
 @pytest.mark.skipif(shutil.which("bash") is None, reason="Bash startup requires bash")
 def test_bashrc_skips_keychain_for_noninteractive_remote_command_with_tty(tmp_path):
     # Mosh uses SSH with a pseudo-terminal to start mosh-server, not an interactive shell.
@@ -306,18 +343,14 @@ def test_bashrc_skips_keychain_for_noninteractive_remote_command_with_tty(tmp_pa
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="Bash login startup requires bash")
-@pytest.mark.parametrize(
-    ("document", "split"),
-    [("README.md", False), ("man/embedded-docs.txt", False), ("man/embedded-docs.txt", True)],
-    ids=["readme", "manual", "manual-bashrc-alternative"],
-)
+@pytest.mark.parametrize("split", [False, True], ids=["setup", "manual-bashrc-alternative"])
 @pytest.mark.parametrize("interactive", [False, True], ids=["noninteractive-login", "interactive-login"])
 @pytest.mark.parametrize("immediate", [False, True], ids=["enter-activation", "immediate-activation"])
 @pytest.mark.parametrize("guarded", [False, True], ids=["unconditional-startup", "guarded-startup"])
-def test_bash_login_startup_with_terminal(activation_session, document, split, interactive, immediate, guarded):
+def test_bash_login_startup_with_terminal(activation_session, split, interactive, immediate, guarded):
     session = activation_session
     bash = shutil.which("bash")
-    session.env["SHELL"] = bash
+    session.env["SHELL"] = "/usr/bin/fish" if guarded else bash
     sshdir = session.home / ".ssh"
     sshdir.mkdir()
     (sshdir / "id_ed25519").symlink_to(session.key)
@@ -326,15 +359,15 @@ def test_bash_login_startup_with_terminal(activation_session, document, split, i
     assert result.returncode == 0, result.stderr
     options = [*session.options, *(["--immediate"] if immediate else [])]
     invocation = 'eval "$(keychain add --eval ~/.ssh/id_ed25519)"'
-    if guarded:
-        text = (ROOT / document).read_text(encoding="utf-8")
-        blocks = re.findall(r"```(?:bash)?\n(.*?)\n```", text, re.DOTALL)
-        recipes = [block for block in blocks if block.startswith("KEYCHAIN_KEYS=") and "\nif [[ $- " in block]
-        if split:
-            invocation = next(block for block in blocks if block.startswith("if [[ $- ") and "source ~/.bashrc" in block)
-            (session.home / ".bashrc").write_text(recipes[-1], encoding="utf-8")
-        else:
-            invocation = recipes[0]
+    if guarded and split:
+        text = (ROOT / "man/embedded-docs.txt").read_text(encoding="utf-8")
+        alternative = text.split("*Bash alternative:", 1)[1]
+        invocation, bashrc = re.findall(r"```\n(.*?)\n```", alternative, re.DOTALL)[:2]
+        (session.home / ".bashrc").write_text(bashrc, encoding="utf-8")
+    elif guarded:
+        result = session.run([sys.executable, "-m", "keychain", "setup", "--shell", "bash"])
+        assert result.returncode == 0, result.stderr
+        invocation = result.stdout
     profile = session.home / ".bash_profile"
     profile.write_text(
         'keychain() { printf "invoked\\n" >> "$HOME/invocations"; '

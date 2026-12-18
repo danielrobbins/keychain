@@ -64,6 +64,16 @@ Typically, private SSH key files are specified by filename only, without path, a
 
 For GPG keys, Keychain exercises the requested capability so `gpg-agent` has the required passphrase cached and ready for use. Use `gpgs:KEYID` for signing-oriented workflows, `gpge:KEYID` for decrypt-oriented workflows such as `pass`, and `gpga:KEYID` when both capabilities should be warmed. The `gpge:` prefix performs an explicit encrypt-then-decrypt verification cycle -- a tiny temporary payload is encrypted to the key and immediately decrypted through `gpg-agent`. If this verification cannot be completed, `add` fails rather than reporting success. This is more reliable than relying on signing warm-up side effects, which may not populate the decryption passphrase cache on all GnuPG versions and key configurations. The legacy `gpgk:KEYID` alias is equivalent to `gpgs:KEYID` (signing warm-up only).
 
+== @action setup: Print startup code for Bash, Zsh or Fish.
+
+@syntax keychain setup [--shell bash|zsh|fish]
+
+Run `keychain setup` once to print a startup recipe for your login shell (`$SHELL`). If you use a different shell, name it explicitly, for example `keychain setup --shell fish`.
+
+Copy the output into the file named in the first comment, replacing any older Keychain invocation. Edit `KEYCHAIN_KEYS` to list only the keys you want to load. Keep the interactive shell check so a hidden prompt cannot block login.
+
+Nothing is installed or changed. The key names are examples, not a scan of your SSH directory. For other startup arrangements, including Bash with `.bashrc`, see `keychain man topic:env`.
+
 == @action add: Add keys to the agent (auto-start one if needed).
 
 @syntax keychain add [OPTIONS] [KEYS...]
@@ -196,7 +206,7 @@ On a terminal, Keychain uses `$PAGER`, then `less`, then `more`. Color is retain
 
 == @option eval: emit shell env for `eval $(keychain ...)`
 
-@syntax keychain add --eval [KEYS...]
+@syntax keychain add --eval [--shell bash|zsh|fish] [KEYS...]
 
 This is a foundational keychain feature. If you're using Keychain on a POSIX system, you'll likely want to use this flag in your shell startup files (e.g. *~/.bash_profile*) to ensure that every new shell session can find and use `ssh-agent` without manual intervention.
 
@@ -206,9 +216,15 @@ Here's how it works. When you pass `--eval`, Keychain prints shell commands that
 eval "$(keychain add --eval id_ed25519)"
 ```
 
-The shell runs Keychain before `eval` processes its output, so `--eval` does not prevent a key-loading prompt. For automatic startup, use the guarded recipes in `keychain man topic:env`.
+The shell runs Keychain before `eval` processes its output, so `--eval` does not prevent a key-loading prompt. For automatic startup, use `keychain setup`.
 
 If you just want to retrieve the agent environment without adding any keys, use the `keychain env --target eval` action instead, or source the appropriate pidfile.
+
+== @option shell: select bash, zsh or fish (default: $SHELL)
+
+With `keychain setup`, choose which startup recipe to print. With `keychain add --eval` or `keychain agent start --eval`, choose the syntax of the environment assignments. For example, use `--shell fish` in Fish even if you started it from Bash and `$SHELL` still names Bash.
+
+For the separate output formats supported by `keychain env`, see `keychain man option:env-shell`.
 
 == @option systemd: push agent env to `systemctl --user`
 
@@ -633,20 +649,22 @@ The coordination state file is a result record, not a list of live processes or 
 
 Keychain sets `SSH_AUTH_SOCK` and `SSH_AGENT_PID` so `ssh`, `scp`, and related tools can find the running agent. The `--eval` flag emits environment assignments for your shell to execute. Interactive terminals load your keys; non-interactive login shells establish the agent environment without prompting. This distinction lets graphical-session startup finish even when it runs a login shell whose terminal you cannot access.
 
-Choose the recipe for your shell and replace the filenames in `KEYCHAIN_KEYS` with your keys. Keep one key per line and quote filenames containing spaces. The key list is a shell variable and does not need to be exported. Keep unrelated existing configuration, and replace any older Keychain startup invocation rather than adding a second one.
+Run `keychain setup` to print just the recipe for your shell. Replace the filenames in `KEYCHAIN_KEYS` with your keys. Keep one key per line and quote filenames containing spaces. The key list is a shell variable and does not need to be exported. Keep unrelated existing configuration, and replace any older Keychain startup invocation rather than adding a second one.
 
 *Bash startup.* Add this to `~/.bash_profile`, keeping any existing configuration:
 
-```
+```setup:bash
+# Bash: ~/.bash_profile
+# Replace the example keys below with yours.
 KEYCHAIN_KEYS=(
     ~/.ssh/id_ed25519
     ~/.ssh/id_rsa
 )
 
 if [[ $- == *i* ]]; then
-    eval "$(keychain add --eval "${KEYCHAIN_KEYS[@]}")"
+    eval "$(keychain add --eval --shell bash "${KEYCHAIN_KEYS[@]}")"
 else
-    eval "$(keychain add --eval --noask)"
+    eval "$(keychain add --eval --shell bash --noask)"
 fi
 ```
 
@@ -654,27 +672,31 @@ Bash reads `.bash_profile` for login shells, including non-interactive ones. The
 
 *Zsh startup.* Add this to `~/.zshrc`, which is read only by interactive shells:
 
-```
+```setup:zsh
+# Zsh: ~/.zshrc
+# Replace the example keys below with yours.
 KEYCHAIN_KEYS=(
     ~/.ssh/id_ed25519
     ~/.ssh/id_rsa
 )
-eval "$(keychain add --eval "${KEYCHAIN_KEYS[@]}")"
+eval "$(keychain add --eval --shell zsh "${KEYCHAIN_KEYS[@]}")"
 ```
 
-If your graphical session also needs the agent environment, add `eval "$(keychain add --eval --noask)"` to `~/.zprofile`. That login-shell file can run non-interactively; key loading belongs in `.zshrc`.
+If your graphical session also needs the agent environment, add `eval "$(keychain add --eval --shell zsh --noask)"` to `~/.zprofile`. That login-shell file can run non-interactively; key loading belongs in `.zshrc`.
 
 *Fish startup.* Add this to `~/.config/fish/config.fish`, keeping any existing configuration:
 
-```
+```setup:fish
+# Fish: ~/.config/fish/config.fish
+# Replace the example keys below with yours.
 set KEYCHAIN_KEYS \
     ~/.ssh/id_ed25519 \
     ~/.ssh/id_rsa
 
 if status is-interactive
-    eval "$(keychain add --eval $KEYCHAIN_KEYS)"
+    eval "$(keychain add --eval --shell fish $KEYCHAIN_KEYS)"
 else if status is-login
-    eval "$(keychain add --eval --noask)"
+    eval "$(keychain add --eval --shell fish --noask)"
 end
 ```
 
@@ -688,7 +710,7 @@ if [[ $- == *i* ]]; then
         source ~/.bashrc
     fi
 else
-    eval "$(keychain add --eval --noask)"
+    eval "$(keychain add --eval --shell bash --noask)"
 fi
 ```
 
@@ -701,7 +723,7 @@ KEYCHAIN_KEYS=(
 )
 
 if [[ $- == *i* ]]; then
-    eval "$(keychain add --eval "${KEYCHAIN_KEYS[@]}")"
+    eval "$(keychain add --eval --shell bash "${KEYCHAIN_KEYS[@]}")"
 fi
 ```
 

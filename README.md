@@ -76,56 +76,19 @@ On Windows, use WSL or the POSIX Python and OpenSSH tools provided by MSYS2 or C
 
 ## 60-Second Quick Start
 
-Choose the recipe for your shell and replace the example filenames in `KEYCHAIN_KEYS` with your keys. Keep one key per line and quote filenames containing spaces. Interactive terminals load your keys; non-interactive login shells establish the agent environment without prompting, so graphical login does not wait for input.
-
-### Bash
-
-Add this to `~/.bash_profile`, keeping any existing configuration:
+Run this once to get the startup code for your shell:
 
 ```bash
-KEYCHAIN_KEYS=(
-    ~/.ssh/id_ed25519
-    ~/.ssh/id_rsa
-)
-
-if [[ $- == *i* ]]; then
-    eval "$(keychain add --eval "${KEYCHAIN_KEYS[@]}")"
-else
-    eval "$(keychain add --eval --noask)"
-fi
+keychain setup
 ```
 
-Using `.bashrc` instead? See `keychain man topic:env` for the complete recipe. Keep the interactive shell check: without it, a hidden passphrase prompt can prevent Mosh from connecting.
+`setup` prints a recipe for your login shell (`$SHELL`). It doesn't edit any files. To choose a different shell, run `keychain setup --shell fish`, for example. Bash, Zsh and Fish are supported.
 
-### Zsh
+1. Copy the output into the file named in the first comment, replacing any older Keychain invocation.
+2. Replace the example filenames in `KEYCHAIN_KEYS` with your keys. Quote filenames containing spaces.
+3. Start a new login shell and follow the prompt to unlock your keys.
 
-Add this to `~/.zshrc`, which is read only by interactive shells:
-
-```zsh
-KEYCHAIN_KEYS=(
-    ~/.ssh/id_ed25519
-    ~/.ssh/id_rsa
-)
-eval "$(keychain add --eval "${KEYCHAIN_KEYS[@]}")"
-```
-
-For agent setup during non-interactive login, see `keychain man topic:env`.
-
-### Fish
-
-Add this to `~/.config/fish/config.fish`, keeping any existing configuration:
-
-```fish
-set KEYCHAIN_KEYS \
-    ~/.ssh/id_ed25519 \
-    ~/.ssh/id_rsa
-
-if status is-interactive
-    eval "$(keychain add --eval $KEYCHAIN_KEYS)"
-else if status is-login
-    eval "$(keychain add --eval --noask)"
-end
-```
+Keep the interactive shell check. It prevents a hidden passphrase prompt from blocking graphical logins or Mosh connections. For a Bash setup using `.bashrc` instead, see `keychain man topic:env`.
 
 **What just happened?**
 
@@ -143,7 +106,7 @@ keychain list
 
 You should see your key listed. Open a new terminal and run it again — still there, no passphrase needed. Use your SSH keypair to access a remote system. No passphrase is required.
 
-> **Note:** No configuration file needed. Keychain works perfectly with zero setup. The optional `.keychainrc` file is for advanced customization only.
+> **Note:** You don't need a `.keychainrc` file. It's for advanced customization only.
 
 ---
 

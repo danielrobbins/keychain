@@ -2,7 +2,7 @@
 """Command-line entry point: argument parsing + thin coordinator.
 
 The user-visible interface is an action tree
-(``keychain {add,agent,list,wipe,forget,inspect,env,version,help}``).
+(``keychain {add,setup,agent,list,wipe,forget,inspect,env,version,help,man}``).
 Legacy keychain 2.x flat-flag invocations (``keychain --stop all``,
 ``keychain --list``, plain ``keychain``) are translated to the new form
 by :mod:`keychain.compat` before parsing, so a single internal parser
@@ -153,10 +153,19 @@ class KeychainApp:
 
         if bool(self.args.get_value("quick")) and bool(self.args.get_value("clear")):
             raise KeychainError("--quick and --clear are not compatible")
+        if action in ("add", "agent_start") and self.args.get_value("shell") and not self.args.get_value("eval"):
+            raise KeychainError("--shell requires --eval")
 
         return action
 
     # ---- Output-only Handlers (no KeychainState) ------------------------------------
+
+    def _handle_setup_action(self) -> int:
+        from . import docs
+
+        shell = self.args.get_value("shell") or os.path.basename(os.environ.get("SHELL", ""))
+        self.out.write(docs.setup_recipe(shell))
+        return 0
 
     def _handle_man_action(self) -> int:
         # lazy-load to avoid loading all documentation-related code and data structures when not needed
@@ -368,7 +377,8 @@ class KeychainApp:
         quick_succeeded = self.kstate.ssh.start(coord.state_lock())
 
         if bool(self.args.get_value("eval")):
-            self.out.write(self.kstate.paths.render_env(self.kstate.ssh.env, "eval", os.environ))
+            target = self.args.get_value("shell") or "eval"
+            self.out.write(self.kstate.paths.render_env(self.kstate.ssh.env, target, os.environ))
 
         if bool(self.args.get_value("systemd")):
             _systemd_set_env(self.kstate.ssh.env, self.out)
@@ -534,7 +544,7 @@ def _run(args: RuntimeConfig, out: Output) -> None:
         sys.exit(2)
 
     plat = platform.detect()
-    if not plat.supported and args.action not in ("help", "version", "inspect", "env", "man"):
+    if not plat.supported and args.action not in OUTPUT_ACTIONS and args.action not in ("inspect", "env"):
         banner(out)
         out.error(f"Unsupported platform: {plat.name}")
         out.line(f" {plat.reason}")
