@@ -1,5 +1,16 @@
 # ChangeLog
 
+## 3.0.12
+
+Keychain 3.0.12 improves shell integration and command-line help.
+
+- Added `keychain setup`, which prints the recommended startup code for Bash, Zsh or Fish and identifies the file to edit without modifying it. The README's Quick Start now uses this command and links to the same shell recipes included in the man page.
+- When one shell starts another, `$SHELL` may still refer to the original shell. Both `keychain add --eval` and `keychain agent start --eval` now accept `--shell` to specify the output syntax explicitly.
+- `keychain --help` now lists all options for `keychain add`, including `--immediate`, which skips the initial Enter prompt without suppressing passphrase requests (#283).
+- Loading keys unconditionally from `.bashrc` can cause Mosh to hang at a hidden passphrase prompt. The Bash startup instructions in `keychain man topic:env` now explain how to avoid this by loading keys only in interactive shells (#284).
+
+Thanks to @tarilka0gg for the original `keychain setup` prototype and the idea of sharing the recipes with the manual, and to Scott Baker (@scottchiefbaker) for reporting the Mosh login issue.
+
 ## 3.0.11
 
 Keychain 3.0.11 fixes starting a new SSH agent on NetBSD.
