@@ -95,7 +95,7 @@ else
 fi
 ```
 
-For a complete alternative using `.bashrc`, run `keychain man topic:env`.
+Using `.bashrc` instead? See `keychain man topic:env` for the complete recipe. Keep the interactive shell check: without it, a hidden passphrase prompt can prevent Mosh from connecting.
 
 ### Zsh
 

@@ -280,6 +280,31 @@ def activation_session():
                 session.run(["ssh-agent", "-k"])
 
 
+@pytest.mark.skipif(shutil.which("bash") is None, reason="Bash startup requires bash")
+def test_bashrc_skips_keychain_for_noninteractive_remote_command_with_tty(tmp_path):
+    # Mosh uses SSH with a pseudo-terminal to start mosh-server, not an interactive shell.
+    manual = (ROOT / "man/embedded-docs.txt").read_text(encoding="utf-8")
+    alternative = manual.split("*Bash alternative:", 1)[1]
+    blocks = re.findall(r"```\n(.*?)\n```", alternative, re.DOTALL)
+    recipe = next(block for block in blocks if block.startswith("KEYCHAIN_KEYS="))
+    (tmp_path / ".bashrc").write_text(recipe, encoding="utf-8")
+    script = (
+        "[[ -t 0 && $- != *i* ]] || exit 1; "
+        "keychain() { echo KEYCHAIN_INVOKED >&2; }; "
+        'source "$HOME/.bashrc"; echo COMMAND_RAN'
+    )
+    peers: list[Terminal] = []
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+    terminal = Terminal(["bash", "--noprofile", "--norc", "-c", script], env, peers)
+    peers.append(terminal)
+    try:
+        terminal.finish()
+        assert b"COMMAND_RAN" in terminal.output
+        assert b"KEYCHAIN_INVOKED" not in terminal.output
+    finally:
+        terminal.close()
+
+
 @pytest.mark.skipif(shutil.which("bash") is None, reason="Bash login startup requires bash")
 @pytest.mark.parametrize(
     ("document", "split"),
