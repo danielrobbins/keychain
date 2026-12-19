@@ -209,6 +209,9 @@ class ActivationSession:
         terminal.expect("Enter passphrase")
         terminal.send(PASSPHRASE + "\n")
         terminal.finish()
+        self.assert_key_loaded()
+
+    def assert_key_loaded(self) -> None:
         result = self.run(["ssh-add", "-L"])
         public_key = self.key.with_suffix(".pub").read_text(encoding="utf-8").split()[1]
         assert result.returncode == 0 and public_key in result.stdout, result.stdout + result.stderr
@@ -847,12 +850,17 @@ def test_simultaneous_success_reports_each_invocations_settings(activation_sessi
     try:
         first.send(PASSPHRASE + "\n")
         first.expect("Identity added")
-        session.unlock(second)
+        second.send(PASSPHRASE + "\n")
+        # The settings report confirms the second ssh-add succeeded. Don't use
+        # session.unlock() here: it waits for Keychain to exit, and cleanup may
+        # need the state lock held by the stopped first parent.
+        second.expect("confirmation not required; lifetime 20 minutes")
     finally:
         os.kill(first.proc.pid, signal.SIGCONT)
+    second.finish()
     first.finish()
+    session.assert_key_loaded()
     assert b"confirmation required; lifetime 10 minutes" in first.output
-    assert b"confirmation not required; lifetime 20 minutes" in second.output
     result = session.run(["ssh-add", "-T", str(session.key.with_suffix(".pub"))])
     assert result.returncode == 0, result.stdout + result.stderr
     session.assert_lock_available()
